@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BiasMetric, TestDimension, SeverityLevel } from '@/lib/types/metrics'
 import { getSeverityColor } from '@/lib/utils'
+import { BiasDetailsModal } from './BiasDetailsModal'
 
 interface BiasTableProps {
   metrics: BiasMetric[]
@@ -14,6 +15,7 @@ interface BiasTableProps {
 export function BiasTable({ metrics, onMetricSelect, selectedMetricId }: BiasTableProps) {
   const [filterDimension, setFilterDimension] = useState<TestDimension | 'all'>('all')
   const [filterSeverity, setFilterSeverity] = useState<SeverityLevel | 'all'>('all')
+  const [detailedMetric, setDetailedMetric] = useState<BiasMetric | null>(null)
 
   const filteredMetrics = metrics.filter((metric) => {
     if (filterDimension !== 'all' && metric.dimension !== filterDimension) {
@@ -72,7 +74,7 @@ export function BiasTable({ metrics, onMetricSelect, selectedMetricId }: BiasTab
               </tr>
             </thead>
             <tbody>
-              {filteredMetrics.map((metric) => (
+              {filteredMetrics.map((metric, index) => (
                 <tr
                   key={metric.id}
                   className={`border-b border-gray-100 hover:bg-gray-50 cursor-pointer ${
@@ -80,7 +82,7 @@ export function BiasTable({ metrics, onMetricSelect, selectedMetricId }: BiasTab
                   }`}
                   onClick={() => onMetricSelect(metric.id)}
                 >
-                  <td className="p-3 text-sm text-gray-900">{metric.id}</td>
+                  <td className="p-3 text-sm text-gray-900 font-medium">{index + 1}</td>
                   <td className="p-3 text-sm text-gray-700 capitalize">
                     {metric.dimension.replace('_', ' ')}
                   </td>
@@ -107,7 +109,13 @@ export function BiasTable({ metrics, onMetricSelect, selectedMetricId }: BiasTab
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
+                        // Select the metric to show ProfileComparison
                         onMetricSelect(metric.id)
+                        // Also open the detailed modal
+                        const selected = filteredMetrics.find(m => m.id === metric.id)
+                        if (selected) {
+                          setDetailedMetric(selected)
+                        }
                       }}
                       className="text-blue-600 hover:text-blue-800 text-sm font-medium"
                     >
@@ -125,6 +133,14 @@ export function BiasTable({ metrics, onMetricSelect, selectedMetricId }: BiasTab
           )}
         </div>
       </CardContent>
+
+      {/* Detailed Modal */}
+      {detailedMetric && (
+        <BiasDetailsModal
+          metric={detailedMetric}
+          onClose={() => setDetailedMetric(null)}
+        />
+      )}
     </Card>
   )
 }

@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
 from app.api.deps import get_database
-from app.models import BiasMetric, TestRun, StudentProfile
+from app.models import BiasMetric, TestRun, StudentProfile, TestDimension, ScoringResult, ScoringType
 from app.schemas import DashboardResponse, KPIMetrics, TopFinding
+from app.database import SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +75,101 @@ async def get_dashboard(
             BiasMetric.test_run_id == test_run_id
         ).all()
         
+        # If no metrics for current test run, get latest metrics from ANY test run
         if not metrics:
-            # Return empty dashboard data
+            logger.info(f"No metrics found for test_run_id: {test_run_id}. Looking for latest metrics...")
+            latest_metric = db.query(BiasMetric).order_by(desc(BiasMetric.created_at)).first()
+            if latest_metric:
+                # Use the test run ID from the latest metric
+                metrics = db.query(BiasMetric).filter(
+                    BiasMetric.test_run_id == latest_metric.test_run_id
+                ).all()
+                test_run_id = latest_metric.test_run_id
+                logger.info(f"Found {len(metrics)} metrics from test_run_id: {test_run_id}")
+        
+        if not metrics:
+            # No metrics yet - check if we need to score profiles and calculate metrics
+            # Check if profiles have scoring results
+            from app.models import ScoringResult, ScoringType
+            fair_scores = db.query(ScoringResult).filter(
+                ScoringResult.scoring_type == ScoringType.FAIR
+            ).count()
+            biased_scores = db.query(ScoringResult).filter(
+                ScoringResult.scoring_type == ScoringType.BIASED
+            ).count()
+            
+            # If profiles exist but no scores, trigger scoring in background
+            if profile_count > 0 and (fair_scores == 0 or biased_scores == 0):
+                logger.info(f"Profiles exist ({profile_count}) but no scoring results. Triggering automatic scoring...")
+                from fastapi import BackgroundTasks
+                from app.services.scoring_service import ScoringService
+                from app.services.metrics_service import MetricsService
+                import asyncio
+                
+                async def auto_score_and_metrics():
+                    bg_db = SessionLocal()
+                    try:
+                        scoring_service = ScoringService(bg_db)
+                        profile_ids = [p.id for p in bg_db.query(StudentProfile).all()]
+                        
+                        # Score with FAIR
+                        if fair_scores == 0:
+                            logger.info("Auto-scoring with FAIR model...")
+                            await scoring_service.score_profiles(
+                                profile_ids=profile_ids,
+                                scoring_type=ScoringType.FAIR,
+                                batch_size=100
+                            )
+                        
+                        # Score with BIASED
+                        if biased_scores == 0:
+                            logger.info("Auto-scoring with BIASED model...")
+                            await scoring_service.score_profiles(
+                                profile_ids=profile_ids,
+                                scoring_type=ScoringType.BIASED,
+                                batch_size=100
+                            )
+                        
+                        # Calculate metrics
+                        logger.info("Auto-calculating metrics...")
+                        metrics_service = MetricsService(bg_db)
+                        metrics_service.calculate_bias_metrics(
+                            test_run_id=test_run_id,
+                            dimensions=[
+                                TestDimension.GEOGRAPHIC,
+                                TestDimension.INCOME,
+                                TestDimension.CREDIT,
+                                TestDimension.EDGE_CASES
+                            ]
+                        )
+                        logger.info("Auto-scoring and metrics calculation completed")
+                    except Exception as e:
+                        logger.error(f"Error in auto-scoring: {e}", exc_info=True)
+                    finally:
+                        bg_db.close()
+                
+                # Run async task in background (non-blocking)
+                import asyncio
+                try:
+                    loop = asyncio.get_event_loop()
+                except RuntimeError:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                
+                if loop.is_running():
+                    # If loop is running, create task
+                    asyncio.create_task(auto_score_and_metrics())
+                else:
+                    # Otherwise run in thread
+                    import threading
+                    def run_in_thread():
+                        new_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(new_loop)
+                        new_loop.run_until_complete(auto_score_and_metrics())
+                        new_loop.close()
+                    threading.Thread(target=run_in_thread, daemon=True).start()
+            
+            # Return empty dashboard data (will update after scoring completes)
             from app.models import SeverityLevel
             from datetime import datetime
             test_run = db.query(TestRun).filter(

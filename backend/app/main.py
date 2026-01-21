@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.database import init_db
-from app.api.routes import profiles, scoring, metrics, feedback, mitigation, dashboard
+from app.api.routes import profiles, scoring, metrics, feedback, mitigation, dashboard, auth
 from app.websocket.handlers import websocket_endpoint
 
 # Configure logging
@@ -39,6 +39,7 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(profiles.router, prefix=settings.API_V1_PREFIX)
 app.include_router(scoring.router, prefix=settings.API_V1_PREFIX)
 app.include_router(metrics.router, prefix=settings.API_V1_PREFIX)
@@ -74,8 +75,36 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
+    """Enhanced health check endpoint with detailed status."""
+    from datetime import datetime
+    from app.database import SessionLocal, engine
+    from sqlalchemy import text
+    
+    health_status = {
+        "status": "healthy",
+        "timestamp": datetime.utcnow().isoformat(),
+        "version": settings.APP_VERSION,
+        "environment": settings.ENVIRONMENT,
+        "checks": {}
+    }
+    
+    # Check database connection
+    try:
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+        health_status["checks"]["database"] = "healthy"
+    except Exception as e:
+        health_status["status"] = "unhealthy"
+        health_status["checks"]["database"] = f"unhealthy: {str(e)}"
+    
+    # Check GenAI availability
+    if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your-gemini-api-key-here":
+        health_status["checks"]["genai"] = "configured"
+    else:
+        health_status["checks"]["genai"] = "not_configured (using mock responses)"
+    
+    return health_status
 
 
 @app.exception_handler(Exception)
@@ -90,10 +119,13 @@ async def global_exception_handler(request, exc):
 
 if __name__ == "__main__":
     import uvicorn
+    import os
+    # Use PORT environment variable if available (for cloud platforms)
+    port = int(os.getenv("PORT", 8000))
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",
-        port=8000,
+        port=port,
         reload=settings.DEBUG
     )
 

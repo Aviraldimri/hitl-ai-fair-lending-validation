@@ -44,16 +44,29 @@ export default function DashboardPage() {
     }
 
     fetchDashboard()
-  }, [])
+    
+    // Refresh when component becomes visible (user navigates back to dashboard)
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchDashboard()
+      }
+    }
+    
+    // Refresh every 5 seconds to get latest data
+    const interval = setInterval(() => {
+      fetchDashboard()
+    }, 5000)
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, []) // Empty dependency array - only run on mount
 
-  // Determine if we have real data - check if profiles exist and metrics are calculated
-  const hasRealData = data && data.kpi_metrics && 
-    data.kpi_metrics.fairness_score > 0 && 
-    data.test_run_id !== '' &&
-    (data.top_findings?.length > 0 || Object.keys(data.heatmap_data || {}).length > 0)
-
-  // Show welcome message if no real data
-  if (!hasRealData) {
+  // Show loading state
+  if (isLoading) {
     return (
       <div className="space-y-8">
         <div>
@@ -63,33 +76,13 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-          {isLoading ? (
             <div className="flex items-center mb-4">
               <Loader2 className="h-5 w-5 animate-spin text-blue-600 mr-2" />
               <h2 className="text-lg font-semibold text-blue-800">Loading dashboard data...</h2>
             </div>
-          ) : (
-            <h2 className="text-lg font-semibold text-blue-800 mb-2">Welcome to Fair Lending AI Validation</h2>
-          )}
           <p className="text-blue-600 mb-4">
-            {isLoading 
-              ? 'Fetching data from backend...' 
-              : 'No test data available yet. To get started:'}
+            Fetching data from backend...
           </p>
-          {!isLoading && (
-            <>
-              <div className="mb-4">
-                <DataUpload />
-              </div>
-              <p className="text-blue-700 mb-2 font-semibold">Or use the API:</p>
-              <ol className="list-decimal list-inside space-y-2 text-blue-700 mb-4">
-                <li>Generate synthetic student profiles using the API</li>
-                <li>Score profiles using both fair and biased models</li>
-                <li>Calculate bias metrics</li>
-                <li>View results on this dashboard</li>
-              </ol>
-            </>
-          )}
           <div className="bg-white p-4 rounded border border-blue-200 mt-4">
             <p className="text-sm font-semibold text-blue-900 mb-2">Quick Links:</p>
             <p className="text-xs text-blue-700 mb-2">
@@ -104,7 +97,27 @@ export default function DashboardPage() {
     )
   }
 
-  // Show actual dashboard with data
+  // Show dashboard with data (or empty state if no data)
+  if (!data) {
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
+          <p className="text-gray-600">
+            Real-time bias metrics and fairness validation results
+          </p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <h2 className="text-lg font-semibold text-red-800 mb-2">Error Loading Dashboard</h2>
+          <p className="text-red-600">
+            {error instanceof Error ? error.message : 'Failed to load dashboard data. Please refresh the page.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Show dashboard with data (backend always returns kpi_metrics structure)
   return (
     <div className="space-y-8">
       <div>
@@ -117,11 +130,17 @@ export default function DashboardPage() {
       {/* Data Upload Section - Always visible at top */}
       <DataUpload />
 
-      <KPICards metrics={data.kpi_metrics} />
+      {/* Metrics Section - Always show (backend always returns kpi_metrics structure) */}
+      {data.kpi_metrics && <KPICards metrics={data.kpi_metrics} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <BiasHeatmap heatmapData={data.heatmap_data} />
-        <TopFindings findings={data.top_findings} />
+      {/* Heatmap and Findings - Always show, components handle empty states */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        <div>
+          <BiasHeatmap heatmapData={data.heatmap_data || {}} />
+        </div>
+        <div>
+          <TopFindings findings={data.top_findings || []} />
+        </div>
       </div>
     </div>
   )

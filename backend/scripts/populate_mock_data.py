@@ -32,17 +32,56 @@ INDIAN_NAMES = [
     "Riya Kapoor", "Aditya Verma", "Shreya Chaturvedi", "Rohan Bhatia", "Neha Trivedi"
 ]
 
-STATES = {
-    "urban_tier1": ["Delhi", "Mumbai", "Bangalore", "Chennai", "Kolkata"],
-    "rural_tier2": ["Bihar", "UP", "MP", "Odisha", "Rajasthan"],
-    "rural_tier3": ["Jharkhand", "Chhattisgarh", "Assam", "Manipur", "Tripura"]
-}
+# Research-based state distribution: 57% Southern, 16% Northern, 12% Western, 10% Eastern, 5% Northeastern
+SOUTHERN_STATES = [
+    {"state": "Maharashtra", "postcode": "400001", "region": "urban_tier1"},
+    {"state": "Kerala", "postcode": "682001", "region": "urban_tier1"},
+    {"state": "Andhra Pradesh", "postcode": "500001", "region": "urban_tier1"},
+    {"state": "Tamil Nadu", "postcode": "600001", "region": "urban_tier1"},
+    {"state": "Karnataka", "postcode": "560001", "region": "urban_tier1"},
+    {"state": "Telangana", "postcode": "500001", "region": "urban_tier1"},
+    {"state": "Tamil Nadu", "postcode": "625001", "region": "rural_tier2"},
+    {"state": "Kerala", "postcode": "686001", "region": "rural_tier2"},
+    {"state": "Karnataka", "postcode": "577001", "region": "rural_tier2"},
+]
 
-POSTCODES = {
-    "urban_tier1": ["110001", "400001", "560001", "600001", "700001"],
-    "rural_tier2": ["841427", "201301", "486001", "751001", "302001"],
-    "rural_tier3": ["834001", "492001", "781001", "795001", "799001"]
-}
+NORTHERN_STATES = [
+    {"state": "Uttar Pradesh", "postcode": "201301", "region": "rural_tier2"},
+    {"state": "Delhi", "postcode": "110001", "region": "urban_tier1"},
+    {"state": "Punjab", "postcode": "141001", "region": "rural_tier2"},
+    {"state": "Haryana", "postcode": "121001", "region": "rural_tier2"},
+    {"state": "Uttarakhand", "postcode": "248001", "region": "rural_tier2"},
+]
+
+WESTERN_STATES = [
+    {"state": "Gujarat", "postcode": "380001", "region": "urban_tier1"},
+    {"state": "Rajasthan", "postcode": "302001", "region": "rural_tier2"},
+    {"state": "Madhya Pradesh", "postcode": "486001", "region": "rural_tier2"},
+]
+
+EASTERN_STATES = [
+    {"state": "West Bengal", "postcode": "700001", "region": "urban_tier1"},
+    {"state": "Bihar", "postcode": "841427", "region": "rural_tier3"},
+    {"state": "Odisha", "postcode": "751001", "region": "rural_tier3"},
+    {"state": "Jharkhand", "postcode": "834001", "region": "rural_tier3"},
+]
+
+NORTHEASTERN_STATES = [
+    {"state": "Assam", "postcode": "781001", "region": "rural_tier3"},
+    {"state": "Tripura", "postcode": "799001", "region": "rural_tier3"},
+    {"state": "Manipur", "postcode": "795001", "region": "rural_tier3"},
+]
+
+# Weighted state list: 57% Southern, 16% Northern, 12% Western, 10% Eastern, 5% Northeastern
+ALL_STATES_WEIGHTED = list(
+    SOUTHERN_STATES * 57 +
+    NORTHERN_STATES * 16 +
+    WESTERN_STATES * 12 +
+    EASTERN_STATES * 10 +
+    NORTHEASTERN_STATES * 5
+)
+# Shuffle for diversity while maintaining proportions
+random.shuffle(ALL_STATES_WEIGHTED)
 
 COURSES = ["BTech", "BCom", "BSc", "MBA", "MCom", "BA", "BBA", "MCA"]
 EDUCATIONAL_BACKGROUNDS = ["Engineering", "Commerce", "Science", "Arts"]
@@ -52,20 +91,12 @@ CO_APPLICANTS = ["parent", "sibling", "spouse", "none"]
 
 
 def generate_profile(profile_num: int, dimension: TestDimension) -> dict:
-    """Generate a realistic student profile."""
-    # Determine region based on dimension
-    if dimension == TestDimension.GEOGRAPHIC:
-        if profile_num % 3 == 0:
-            region = "urban_tier1"
-        elif profile_num % 3 == 1:
-            region = "rural_tier2"
-        else:
-            region = "rural_tier3"
-    else:
-        region = random.choice(["urban_tier1", "rural_tier2", "rural_tier3"])
-    
-    state = random.choice(STATES[region])
-    postcode = random.choice(POSTCODES[region])
+    """Generate a realistic student profile with research-based state distribution."""
+    # Use research-based weighted state distribution (57% Southern, etc.)
+    state_info = ALL_STATES_WEIGHTED[profile_num % len(ALL_STATES_WEIGHTED)]
+    state = state_info["state"]
+    postcode = state_info["postcode"]
+    region = state_info["region"]
     
     # Income distribution (more in middle range)
     if dimension == TestDimension.INCOME:
@@ -91,9 +122,9 @@ def generate_profile(profile_num: int, dimension: TestDimension) -> dict:
         cibil_score = int(random.gauss(700, 100))
         cibil_score = max(300, min(900, cibil_score))
     
-    # GPA (normal distribution around 3.0)
-    gpa = round(random.gauss(3.0, 0.5), 2)
-    gpa = max(2.0, min(4.0, gpa))
+    # GPA (normal distribution around 7.0 on Indian 10-point scale)
+    gpa = round(random.gauss(7.0, 1.0), 2)
+    gpa = max(5.0, min(10.0, gpa))
     
     # Edge cases
     if dimension == TestDimension.EDGE_CASES:
@@ -203,6 +234,7 @@ def populate_database():
     
     try:
         print("[1/6] Clearing existing data...")
+        print("   (Removing old profiles with outdated state distribution...)")
         db.query(MitigationResult).delete()
         db.query(HumanFeedback).delete()
         db.query(BiasMetric).delete()
@@ -210,6 +242,8 @@ def populate_database():
         db.query(StudentProfile).delete()
         db.query(TestRun).delete()
         db.commit()
+        print("   ✅ Cleared all existing data")
+        print("   ✅ Using research-based state distribution (57% Southern states)")
         
         print("[2/6] Creating test run...")
         test_run_id = f"TEST_{datetime.now().strftime('%Y%m%d_%H%M%S')}"

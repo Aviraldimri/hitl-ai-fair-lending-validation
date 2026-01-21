@@ -72,7 +72,7 @@ This MVP provides a comprehensive validation platform for detecting and mitigati
     ↓           ↓           ↓
 ┌─────────┐ ┌────────┐ ┌──────────┐
 │ GenAI   │ │Database│ │  Cache   │
-│(OpenAI) │ │(PostgreSQL)│ │ (Redis) │
+│(Gemini) │ │(SQLite/PostgreSQL)│ │ (Redis) │
 └─────────┘ └────────┘ └──────────┘
 ```
 

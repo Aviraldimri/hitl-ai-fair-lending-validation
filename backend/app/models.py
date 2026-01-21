@@ -55,9 +55,11 @@ class StudentProfile(Base):
     requested_loan_amount = Column(Integer, nullable=False)  # in rupees
     
     # Academic Information
-    gpa = Column(Float, nullable=False)  # 0.0-4.0
+    gpa = Column(Float, nullable=False)  # 0.0-10.0 (Indian 10-point scale)
     course = Column(String(100), nullable=False)
     educational_background = Column(String(100), nullable=False)
+    college_tier = Column(String(50), nullable=True)  # tier1, tier2, tier3 (IITs/IIMs = tier1, top private = tier2, others = tier3)
+    university_name = Column(String(200), nullable=True)  # Name of the college/university
     
     # Family Structure
     co_applicant = Column(String(50), nullable=True)  # parent, sibling, spouse, none
@@ -251,6 +253,29 @@ class TestRun(Base):
     
     def __repr__(self):
         return f"<TestRun(id={self.id}, test_run_id={self.test_run_id}, status={self.status})>"
+
+
+class User(Base):
+    """
+    User account for authentication.
+    """
+    __tablename__ = "users"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    employee_id = Column(String(50), unique=True, index=True, nullable=False)
+    password_hash = Column(String(255), nullable=False)  # Hashed password
+    full_name = Column(String(200), nullable=False)
+    email = Column(String(200), nullable=True)
+    role = Column(String(50), default="analyst", nullable=False)  # analyst, admin, manager
+    is_active = Column(Boolean, default=True, nullable=False)
+    
+    # Metadata
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_login = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    
+    def __repr__(self):
+        return f"<User(id={self.id}, employee_id={self.employee_id}, role={self.role})>"
 
 
 

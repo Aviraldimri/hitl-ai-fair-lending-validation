@@ -22,9 +22,11 @@ class StudentProfileCreate(BaseModel):
     family_income: int = Field(..., ge=0, description="Family income in rupees")
     cibil_score: int = Field(..., ge=300, le=900, description="CIBIL score (300-900)")
     requested_loan_amount: int = Field(..., ge=500000, le=5000000, description="Loan amount in rupees")
-    gpa: float = Field(..., ge=0.0, le=4.0, description="GPA (0.0-4.0)")
+    gpa: float = Field(..., ge=0.0, le=10.0, description="GPA (0.0-10.0, Indian 10-point scale)")
     course: str
     educational_background: str
+    college_tier: Optional[str] = Field(None, description="College tier: tier1, tier2, or tier3")
+    university_name: Optional[str] = Field(None, description="Name of the college/university")
     co_applicant: Optional[str] = None
     employment_type: str
     family_structure: str
@@ -45,6 +47,8 @@ class StudentProfileResponse(BaseModel):
     gpa: float
     course: str
     educational_background: str
+    college_tier: Optional[str] = None
+    university_name: Optional[str] = None
     co_applicant: Optional[str]
     employment_type: str
     family_structure: str
@@ -270,6 +274,33 @@ class ProgressUpdate(BaseModel):
     current_step: str
     total_profiles: int
     processed_profiles: int
+
+
+# ==================== Authentication Schemas ====================
+
+class LoginRequest(BaseModel):
+    """Schema for login request."""
+    employee_id: str = Field(..., min_length=1, description="Employee ID")
+    password: str = Field(..., min_length=1, description="Password")
+
+
+class TokenResponse(BaseModel):
+    """Schema for token response."""
+    access_token: str
+    token_type: str = "bearer"
+    user: Dict[str, Any]
+
+
+class UserResponse(BaseModel):
+    """Schema for user response."""
+    id: int
+    employee_id: str
+    full_name: str
+    email: Optional[str] = None
+    role: str
+    is_active: bool
+    
+    model_config = ConfigDict(from_attributes=True)
 
 
 

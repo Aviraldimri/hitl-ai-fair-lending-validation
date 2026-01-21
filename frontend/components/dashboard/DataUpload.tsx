@@ -19,10 +19,10 @@ export default function DataUpload() {
   const [isDragging, setIsDragging] = useState(false)
 
   const handleFileUpload = async (file: File) => {
-    if (!file.name.endsWith(".zip")) {
+    if (!file.name.endsWith(".zip") && !file.name.endsWith(".csv")) {
       setUploadStatus({
         status: "error",
-        message: "Please upload a ZIP file containing student profile data",
+        message: "Please upload a ZIP file (containing .pl or .csv files) or a CSV file",
       })
       return
     }
@@ -175,10 +175,10 @@ export default function DataUpload() {
           `}
           onClick={() => document.getElementById("file-upload")?.click()}
         >
-          <input
+            <input
             id="file-upload"
             type="file"
-            accept=".zip"
+            accept=".zip,.csv"
             className="hidden"
             onChange={handleFileSelect}
           />
@@ -189,7 +189,7 @@ export default function DataUpload() {
                 {isDragging ? "Drop file here" : "Click to upload or drag and drop"}
               </p>
               <p className="text-sm text-gray-500 mt-2">
-                ZIP file containing student profile data
+                ZIP file (with .pl or .csv) or CSV file containing student profile data
               </p>
             </div>
           </div>
@@ -224,9 +224,14 @@ export default function DataUpload() {
         )}
 
         <div className="mt-4 text-xs text-gray-500">
-          <p>Supported formats: ZIP files containing Prolog (.pl) or CSV data</p>
-          <p className="mt-1">
-            The system will automatically detect and process student loan data from government databases.
+          <p>Supported formats:</p>
+          <ul className="list-disc list-inside mt-1 space-y-1">
+            <li>ZIP files containing Prolog (.pl) files</li>
+            <li>ZIP files containing CSV files</li>
+            <li>Direct CSV file upload</li>
+          </ul>
+          <p className="mt-2">
+            The system will automatically detect the format and process student loan data.
           </p>
         </div>
       </CardContent>

@@ -232,16 +232,16 @@ def map_to_student_profile(student_id: str, data: Dict) -> Optional[Dict]:
     
     credit_score = max(300, min(900, base_credit + (student_num % 200)))
     
-    # GPA based on enrollment and absence
-    base_gpa = 3.0
+    # GPA based on enrollment and absence (Indian 10-point scale)
+    base_gpa = 7.0
     if total_units >= 3:
-        base_gpa += 0.5
+        base_gpa += 1.0
     if absence_months > 6:
-        base_gpa -= 0.3
+        base_gpa -= 0.8
     if no_payment_due:
-        base_gpa += 0.2
+        base_gpa += 0.5
     
-    gpa = max(2.0, min(4.0, base_gpa + (student_num % 100) / 100))
+    gpa = max(5.0, min(10.0, base_gpa + (student_num % 100) / 50))
     
     # Course based on school
     courses = ["Engineering", "Medicine", "Business", "Arts", "Science", "Law"]

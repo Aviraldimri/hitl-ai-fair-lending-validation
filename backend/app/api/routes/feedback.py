@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_database
 from app.models import HumanFeedback, BiasMetric
 from app.schemas import HumanFeedbackCreate, HumanFeedbackResponse
+from app.services.genai_service import genai_service
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,41 @@ async def list_feedback(
         logger.error(f"Error listing feedback: {e}", exc_info=True)
         # Return empty list instead of error
         return []
+
+
+@router.post("/suggest-mitigation/{metric_id}")
+async def suggest_mitigation(
+    metric_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Get AI-powered mitigation suggestions for a bias metric.
+    """
+    try:
+        # Get the bias metric
+        metric = db.query(BiasMetric).filter(BiasMetric.id == metric_id).first()
+        if not metric:
+            raise HTTPException(status_code=404, detail="Bias metric not found")
+        
+        # Generate suggestions using GenAI
+        suggestions = await genai_service.suggest_mitigation(
+            group1_name=metric.group1_name,
+            group2_name=metric.group2_name,
+            dimension=metric.dimension.value,
+            approval_parity=metric.approval_parity,
+            interest_gap=metric.interest_rate_disparity,
+            collateral_gap=metric.collateral_gap,
+            fairness_score=metric.overall_fairness_score,
+            severity=metric.severity.value
+        )
+        
+        return suggestions
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error generating mitigation suggestions: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/{feedback_id}", response_model=HumanFeedbackResponse)

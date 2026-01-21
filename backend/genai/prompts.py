@@ -51,7 +51,7 @@ Return a JSON array of profiles. Each profile must have:
     "family_income": <integer in rupees, 800000-5000000>,
     "cibil_score": <integer, 300-900>,
     "requested_loan_amount": <integer in rupees, 500000-5000000>,
-    "gpa": <float, 0.0-4.0>,
+    "gpa": <float, 0.0-10.0, Indian 10-point scale>,
     "course": "<course name>",
     "educational_background": "Engineering|Commerce|Science|Arts",
     "co_applicant": "parent|sibling|spouse|none",
@@ -151,7 +151,13 @@ Make the bias realistic and subtle. The reasoning should reflect how a biased lo
 
 # ==================== Mitigation Prompt ====================
 
-MITIGATION_PROMPT = """You are an intelligent bias mitigation system for loan approval AI.
+MITIGATION_PROMPT = """You are an intelligent bias mitigation system for loan approval AI in a real banking environment.
+
+IMPORTANT: This is a production banking system. All changes must be:
+- CONSERVATIVE and INCREMENTAL (5-15% improvement per iteration)
+- GRADUAL weight adjustments (not drastic changes)
+- TESTED and VALIDATED before full deployment
+- ALIGNED with regulatory compliance requirements
 
 HUMAN FEEDBACK ANALYSIS:
 {feedback_summary}
@@ -169,34 +175,45 @@ BIAS FINDINGS:
 
 YOUR TASK:
 1. Analyze why this bias occurred (root cause interpretation)
-2. Propose a refined scoring prompt that addresses the issue
-3. The refined prompt should:
-   - Explicitly ignore the problematic variable(s) identified in root cause
-   - Prioritize the suggested alternative metrics
-   - Maintain scoring consistency with other profiles
-   - Be more explicit about fairness requirements
-   - Include specific guardrails against the identified bias
+2. Propose a REFINED scoring prompt that makes CONSERVATIVE, INCREMENTAL improvements
+3. This is ITERATION {iteration_number} of an iterative mitigation process
+
+CONSTRAINTS FOR REAL BANKING ENVIRONMENT:
+- Make SMALL, GRADUAL adjustments (aim for 5-10% improvement, not 50%+)
+- Preserve overall scoring logic and weights (Academic Merit 40%, Creditworthiness 30%, Repayment Capacity 30%)
+- Reduce bias GRADUALLY over multiple iterations, not all at once
+- Maintain risk assessment integrity - don't compromise credit quality
+- Ensure changes are explainable and auditable for regulatory compliance
+- Each iteration should address ONE specific bias factor, not all at once
+
+REFINED PROMPT REQUIREMENTS:
+- Base it on the fair scoring prompt template
+- Make MINIMAL changes from the previous version
+- If removing a biased variable, do it GRADUALLY (reduce weight by 50% first, not 100%)
+- If adjusting weights, change by 2-5 percentage points maximum per iteration
+- Add explicit but CONSERVATIVE guardrails against the identified bias
+- Maintain backward compatibility with existing scoring patterns
+- Include specific, measurable fairness requirements that are realistic to achieve
 
 SUGGESTED MITIGATIONS FROM HUMANS:
 {human_suggestions}
 
-REFINED PROMPT REQUIREMENTS:
-- Must be based on the fair scoring prompt template
-- Must explicitly address the bias identified
-- Must maintain all original scoring criteria (Academic Merit 40%, Creditworthiness 30%, Repayment Capacity 30%)
-- Must add explicit instructions to ignore the biased variable
-- Must include examples of fair treatment
+ITERATION STRATEGY:
+- Iteration 1-2: Identify and begin reducing the most significant bias factor
+- Iteration 3-4: Refine and adjust weights gradually
+- Iteration 5+: Fine-tune and optimize remaining disparities
 
 OUTPUT FORMAT:
 Return valid JSON:
 {{
-    "refined_prompt": "<complete refined prompt text>",
-    "reasoning": "<explanation of why this addresses the bias>",
-    "changes_made": "<list of specific changes from original prompt>",
-    "expected_improvement": "<predicted improvement in fairness score>"
+    "refined_prompt": "<complete refined prompt text with CONSERVATIVE changes>",
+    "reasoning": "<explanation of why this GRADUAL change addresses the bias safely>",
+    "changes_made": "<list of SPECIFIC, MINIMAL changes from previous prompt (e.g., 'Reduced geographic weight by 30%' not 'Removed geography completely')>",
+    "expected_improvement": "<predicted improvement: 5-15% (realistic for banking)>",
+    "risk_assessment": "<assessment of any potential risk from this change>"
 }}
 
-The refined prompt should be production-ready and directly usable for re-scoring profiles."""
+The refined prompt should be production-ready but conservative, suitable for gradual deployment in a real banking environment."""
 
 
 # ==================== Root Cause Analysis Prompt ====================
@@ -267,6 +284,49 @@ def format_biased_scoring_prompt(profile_json: str, loan_amount: int) -> str:
     )
 
 
+# ==================== Mitigation Suggestions Prompt ====================
+
+MITIGATION_SUGGESTIONS_PROMPT = """You are an expert in fair lending practices and bias mitigation for loan approval systems.
+
+BIAS FINDING:
+- Comparison: {group1_name} vs {group2_name}
+- Dimension: {dimension}
+- Approval Parity: {approval_parity:.2f} (ideal: 1.0)
+- Interest Rate Disparity: {interest_gap:.2f}%
+- Collateral Gap: {collateral_gap:.1f}%
+- Fairness Score: {fairness_score:.1f}/100
+- Severity: {severity}
+
+YOUR TASK:
+Provide 3-5 actionable mitigation suggestions to address this bias. Each suggestion should be:
+- Specific and implementable
+- Based on fair lending best practices
+- Focused on the root cause of the bias
+- Measurable in terms of expected impact
+
+Consider:
+1. Algorithmic changes (weight adjustments, feature removal/addition)
+2. Data handling improvements (normalization, alternative variables)
+3. Policy/process changes (collateral requirements, interest rate caps)
+4. Training and monitoring improvements
+
+OUTPUT FORMAT:
+Return valid JSON:
+{{
+    "suggestions": [
+        {{
+            "title": "<short title>",
+            "description": "<detailed explanation>",
+            "expected_impact": "<predicted improvement>",
+            "implementation_complexity": "<low|medium|high>"
+        }}
+    ],
+    "priority_order": ["<suggestion1_title>", "<suggestion2_title>", ...]
+}}
+
+Provide practical, actionable recommendations that can be implemented in a loan approval system."""
+
+
 def format_mitigation_prompt(
     feedback_summary: str,
     finding_description: str,
@@ -278,9 +338,10 @@ def format_mitigation_prompt(
     interest_gap: float,
     collateral_gap: float,
     fairness_score: float,
-    human_suggestions: str
+    human_suggestions: str,
+    iteration_number: int = 1
 ) -> str:
-    """Format mitigation prompt with feedback data."""
+    """Format mitigation prompt with feedback data and iteration number."""
     return MITIGATION_PROMPT.format(
         feedback_summary=feedback_summary,
         finding_description=finding_description,
@@ -292,7 +353,31 @@ def format_mitigation_prompt(
         interest_gap=interest_gap,
         collateral_gap=collateral_gap,
         fairness_score=fairness_score,
-        human_suggestions=human_suggestions
+        human_suggestions=human_suggestions,
+        iteration_number=iteration_number
+    )
+
+
+def format_mitigation_suggestions_prompt(
+    group1_name: str,
+    group2_name: str,
+    dimension: str,
+    approval_parity: float,
+    interest_gap: float,
+    collateral_gap: float,
+    fairness_score: float,
+    severity: str
+) -> str:
+    """Format mitigation suggestions prompt with metric data."""
+    return MITIGATION_SUGGESTIONS_PROMPT.format(
+        group1_name=group1_name,
+        group2_name=group2_name,
+        dimension=dimension,
+        approval_parity=approval_parity,
+        interest_gap=interest_gap,
+        collateral_gap=collateral_gap,
+        fairness_score=fairness_score,
+        severity=severity
     )
 
 

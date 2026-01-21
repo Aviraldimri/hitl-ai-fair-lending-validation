@@ -45,6 +45,25 @@
   }
 }
 
+/* Logo Animation Keyframes - Minimal and Consistent */
+@keyframes flow {
+  0% {
+    transform: translateX(-150px) translateY(0) rotate(-3deg);
+    opacity: 0.06;
+  }
+  50% {
+    opacity: 0.08;
+  }
+  100% {
+    transform: translateX(calc(100vw + 150px)) translateY(-30px) rotate(3deg);
+    opacity: 0.06;
+  }
+}
+
+.animate-flow {
+  animation: flow linear infinite;
+}
+
 @layer base {
   * {
     @apply border-border;

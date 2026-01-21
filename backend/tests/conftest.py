@@ -33,7 +33,7 @@ def test_profile(db_session):
         family_income=1000000,
         cibil_score=750,
         requested_loan_amount=500000,
-        gpa=3.5,
+        gpa=7.5,  # Indian 10-point scale
         course="BTech",
         educational_background="Engineering",
         co_applicant="parent",

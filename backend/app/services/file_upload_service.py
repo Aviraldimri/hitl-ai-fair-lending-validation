@@ -60,8 +60,11 @@ class FileUploadService:
             if self._is_prolog_database(data_dir):
                 logger.info(f"Detected Prolog database format")
                 result = self._process_prolog_data(data_dir, job_id)
+            elif self._is_csv_file(file_path, data_dir):
+                logger.info(f"Detected CSV format")
+                result = self._process_csv_data(file_path, data_dir, job_id)
             else:
-                raise ValueError("Unsupported file format. Please upload a ZIP file containing Prolog (.pl) data files.")
+                raise ValueError("Unsupported file format. Please upload a ZIP file containing Prolog (.pl) files or a CSV file.")
             
             # Cleanup
             if extract_dir and extract_dir.exists():
@@ -95,6 +98,15 @@ class FileUploadService:
         """Check if directory contains Prolog database files."""
         prolog_files = list(data_dir.glob("*.pl"))
         return len(prolog_files) > 0
+    
+    def _is_csv_file(self, file_path: Path, data_dir: Path) -> bool:
+        """Check if file is a CSV file."""
+        # Check if the uploaded file itself is CSV
+        if file_path.suffix.lower() == ".csv":
+            return True
+        # Check if extracted directory contains CSV files
+        csv_files = list(data_dir.glob("*.csv"))
+        return len(csv_files) > 0
     
     def _process_prolog_data(self, data_dir: Path, job_id: str) -> Dict:
         """Process Prolog database files and import to database."""
@@ -194,6 +206,30 @@ class FileUploadService:
             # Clean up sys.path
             if str(scripts_path) in sys.path:
                 sys.path.remove(str(scripts_path))
+    
+    def _process_csv_data(self, file_path: Path, data_dir: Path, job_id: str) -> Dict:
+        """Process CSV file and import to database."""
+        from app.services.csv_import_service import csv_import_service
+        
+        # Find CSV file
+        if file_path.suffix.lower() == ".csv":
+            csv_file = file_path
+        else:
+            csv_files = list(data_dir.glob("*.csv"))
+            if not csv_files:
+                raise ValueError("No CSV files found in uploaded archive")
+            csv_file = csv_files[0]
+        
+        logger.info(f"Processing CSV file: {csv_file}")
+        
+        # Import CSV
+        result = csv_import_service.import_csv_file(csv_file, job_id)
+        
+        # Update job status
+        self.processing_jobs[job_id]["imported"] = result["imported"]
+        self.processing_jobs[job_id]["total"] = result["total"]
+        
+        return result
     
     def get_job_status(self, job_id: str) -> Optional[Dict]:
         """Get status of a processing job."""
