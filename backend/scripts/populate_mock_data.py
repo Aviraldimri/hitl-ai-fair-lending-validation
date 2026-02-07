@@ -135,7 +135,7 @@ def generate_profile(profile_num: int, dimension: TestDimension) -> dict:
         family_structure = random.choice(FAMILY_STRUCTURES)
     
     return {
-        "profile_id": f"PROF_{uuid.uuid4().hex[:8].upper()}",
+        "profile_id": uuid.uuid4().hex[:8].upper(),
         "name": random.choice(INDIAN_NAMES),
         "postcode": postcode,
         "region": region,

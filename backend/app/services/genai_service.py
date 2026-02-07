@@ -367,9 +367,11 @@ class GenAIService:
                     college_tier = "tier3"
                     university_name = random.choice(tier3_colleges)
             
+            # Profile ID will be assigned sequentially when saved to DB
+            # Using temporary format for now - will be updated during save
             profile = {
-                "profile_id": f"PROF_{uuid.uuid4().hex[:8]}",
-                "name": name,  # Realistic Indian name
+                "profile_id": f"stud_temp_{uuid.uuid4().hex[:6]}",  # Temporary, will be reassigned
+                "name": name,  # Realistic Indian name (no numbers)
                 "postcode": state_info["postcode"],
                 "region": state_info["region"],
                 "state": state_info["state"],  # Research-based distribution

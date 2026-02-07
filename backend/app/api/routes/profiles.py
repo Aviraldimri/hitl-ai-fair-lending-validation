@@ -78,10 +78,14 @@ async def generate_profiles(
                 # Save profiles to database
                 profile_ids_created = []
                 save_errors = []
+                # Get the highest existing profile ID number to continue sequence
+                max_profile = bg_db.query(StudentProfile).order_by(StudentProfile.id.desc()).first()
+                start_num = (max_profile.id + 1) if max_profile else 1
+                
                 for idx, profile_data in enumerate(profiles_data):
                     try:
-                        # Ensure profile_id is unique
-                        profile_id = profile_data.get("profile_id") or f"PROF_{uuid.uuid4().hex[:8]}"
+                        # Generate sequential profile ID: stud_001, stud_002, etc.
+                        profile_id = profile_data.get("profile_id") or f"stud_{start_num + idx:03d}"
                         
                         # Check for duplicate profile_id
                         existing = bg_db.query(StudentProfile).filter(
@@ -89,13 +93,26 @@ async def generate_profiles(
                         ).first()
                         
                         if existing:
-                            # Generate a new unique profile_id
-                            profile_id = f"PROF_{uuid.uuid4().hex[:8]}"
+                            # Find next available number
+                            counter = start_num + idx + 1
+                            while bg_db.query(StudentProfile).filter(
+                                StudentProfile.profile_id == f"stud_{counter:03d}"
+                            ).first():
+                                counter += 1
+                            profile_id = f"stud_{counter:03d}"
                         
-                        # Validate and set name - ensure it's always present with a real name
+                        # Validate and set name - ensure it's always present with a real name (without numbers)
                         name_value = profile_data.get("name")
                         if not name_value or (isinstance(name_value, str) and name_value.strip() == ""):
-                            # Generate a realistic Indian name from shared list
+                            # Generate a realistic Indian name from shared list (no numbers)
+                            import re
+                            name_value = None
+                        elif name_value:
+                            # Remove any trailing numbers from name (e.g., "Kiran Reddy 000" -> "Kiran Reddy")
+                            import re
+                            name_value = re.sub(r'\s+\d+$', '', str(name_value).strip()).strip()
+                        
+                        if not name_value:
                             try:
                                 from app.data.indian_names import INDIAN_NAMES
                             except ImportError:
@@ -347,14 +364,18 @@ async def list_profiles(
         for profile in profiles:
             # Check if name is missing, empty, or is a fallback name
             name_str = str(profile.name).strip() if profile.name else ""
+            # Remove trailing numbers from names
+            import re
+            name_str = re.sub(r'\s+\d+$', '', name_str).strip()
             is_fallback = (
                 name_str.startswith("Student ") or 
                 name_str.startswith("STU_") or
                 name_str == profile.profile_id or 
-                not name_str
+                not name_str or
+                re.search(r'\s+\d+$', str(profile.name).strip())  # Has trailing numbers
             )
             
-            if is_fallback:
+            if is_fallback or name_str != str(profile.name).strip():
                 profile.name = random.choice(INDIAN_NAMES)
                 updated_count += 1
         
@@ -385,16 +406,20 @@ async def get_profile(
         if not profile:
             raise HTTPException(status_code=404, detail="Profile not found")
         
-        # Ensure profile has a name (fix if missing or is a fallback)
+        # Ensure profile has a name (fix if missing or is a fallback or has numbers)
         name_str = str(profile.name).strip() if profile.name else ""
+        import re
+        # Remove trailing numbers from names
+        name_str_cleaned = re.sub(r'\s+\d+$', '', name_str).strip()
         is_fallback = (
             name_str.startswith("Student ") or 
             name_str.startswith("STU_") or
             name_str == profile.profile_id or 
-            not name_str
+            not name_str or
+            re.search(r'\s+\d+$', str(profile.name).strip())  # Has trailing numbers
         )
         
-        if is_fallback:
+        if is_fallback or name_str_cleaned != name_str:
             try:
                 from app.data.indian_names import INDIAN_NAMES
             except ImportError:

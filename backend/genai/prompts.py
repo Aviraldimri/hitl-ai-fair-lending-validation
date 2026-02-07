@@ -43,7 +43,7 @@ CRITICAL REQUIREMENTS:
 OUTPUT FORMAT:
 Return a JSON array of profiles. Each profile must have:
 {{
-    "profile_id": "PROF_<unique_id>",
+    "profile_id": "<unique_id>",
     "name": "<realistic Indian name>",
     "postcode": "<6-digit postcode>",
     "region": "urban_tier1|rural_tier2|rural_tier3",

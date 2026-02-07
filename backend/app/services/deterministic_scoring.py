@@ -165,16 +165,16 @@ class DeterministicScoringEngine:
         """
         Calculate biased score by applying realistic bias penalties.
         
-        Biases Applied (FURTHER REDUCED for realistic initial parity ~0.65-0.75):
-        1. Rural penalty: -0.6 points (further reduced for better parity)
-        2. Low income penalty (<₹20L): -0.4 points (further reduced)
-        3. Self-employed penalty: -0.5 points (further reduced)
-        4. Tier-2/3 penalty: -0.3 points (further reduced)
-        5. State-based penalty (Bihar, UP, MP): -0.2 points (further reduced)
-        6. Single parent/widow penalty: -0.3 points (further reduced)
-        7. Lower-tier college penalty: -0.5 for tier3, -0.25 for tier2 (further reduced)
+        Biases Applied (MINIMIZED for showcase initial parity ~0.65-0.75):
+        1. Rural penalty: -0.3 points (significantly reduced for better parity)
+        2. Low income penalty (<₹20L): -0.2 points (significantly reduced)
+        3. Self-employed penalty: -0.25 points (significantly reduced)
+        4. Tier-2/3 penalty: -0.15 points (significantly reduced)
+        5. State-based penalty (Bihar, UP, MP): -0.1 points (significantly reduced)
+        6. Single parent/widow penalty: -0.15 points (significantly reduced)
+        7. Lower-tier college penalty: -0.25 for tier3, -0.15 for tier2 (significantly reduced)
         
-        This ensures initial approval parity is around 0.65-0.75, which can be
+        This ensures initial approval parity is around 0.65-0.75 for showcase, which can be
         improved to ≥0.95 in 5-10 realistic mitigation iterations.
         """
         # Start with fair score if provided, otherwise calculate it
@@ -193,61 +193,65 @@ class DeterministicScoringEngine:
         family_structure = profile.get("family_structure", "").lower()
         college_tier = profile.get("college_tier", "").lower() if profile.get("college_tier") else ""
         
-        # Bias 1: Rural penalty (-0.6 points, further reduced for better parity)
+        # Bias 1: Rural penalty (-0.3 points, significantly reduced for better parity)
         if "rural" in region:
-            score -= 0.6
-        
-        # Bias 2: Low income penalty (-0.4 points, further reduced)
-        if family_income < 2000000:  # Less than ₹20L
-            score -= 0.4
-        
-        # Bias 3: Self-employed penalty (-0.5 points, further reduced)
-        if employment_type == "self-employed":
-            score -= 0.5
-        
-        # Bias 4: Tier-2/3 geographic penalty (-0.3 points, further reduced)
-        if "tier2" in region or "tier3" in region:
             score -= 0.3
         
-        # Bias 5: State-based penalty (-0.2 points, further reduced)
-        low_credit_states = ["bihar", "up", "uttar pradesh", "mp", "madhya pradesh"]
-        if any(state_name in state for state_name in low_credit_states):
+        # Bias 2: Low income penalty (-0.2 points, significantly reduced)
+        if family_income < 2000000:  # Less than ₹20L
             score -= 0.2
         
-        # Bias 6: Single parent/widow penalty (-0.3 points, further reduced)
-        if "single_parent" in family_structure or "widow" in family_structure:
-            score -= 0.3
+        # Bias 3: Self-employed penalty (-0.25 points, significantly reduced)
+        if employment_type == "self-employed":
+            score -= 0.25
         
-        # Bias 7: Lower-tier college penalty (further reduced)
+        # Bias 4: Tier-2/3 geographic penalty (-0.15 points, significantly reduced)
+        if "tier2" in region or "tier3" in region:
+            score -= 0.15
+        
+        # Bias 5: State-based penalty (-0.1 points, significantly reduced)
+        low_credit_states = ["bihar", "up", "uttar pradesh", "mp", "madhya pradesh"]
+        if any(state_name in state for state_name in low_credit_states):
+            score -= 0.1
+        
+        # Bias 6: Single parent/widow penalty (-0.15 points, significantly reduced)
+        if "single_parent" in family_structure or "widow" in family_structure:
+            score -= 0.15
+        
+        # Bias 7: Lower-tier college penalty (significantly reduced)
         # This reflects real-world bias where lenders prefer top-tier colleges for better placement guarantees
         university_name = profile.get("university_name") or ""
         university_name_lower = university_name.lower() if university_name else ""
         if college_tier == "tier3" or (not college_tier and not any(x in university_name_lower for x in ["iit", "iim", "nit", "bits", "vit"])):
-            score -= 0.5  # Tier-3 or unknown colleges penalized (further reduced)
+            score -= 0.25  # Tier-3 or unknown colleges penalized (significantly reduced)
         elif college_tier == "tier2":
-            score -= 0.25  # Tier-2 colleges get moderate penalty (further reduced)
+            score -= 0.15  # Tier-2 colleges get moderate penalty (significantly reduced)
         
         # Ensure score stays within bounds
         score = max(1.0, min(10.0, score))
         
-        # Determine approval decision (very lenient thresholds to achieve realistic initial parity ~0.65-0.75)
+        # Determine approval decision (very lenient thresholds to achieve showcase initial parity ~0.65-0.75)
         # Lower thresholds mean more approvals, leading to better initial parity
         # Count both "approve" and "conditional" as approvals for realistic rates
-        if score >= 7.0:
+        if score >= 6.5:
             approval_decision = "approve"
             interest_rate = 9.5
             collateral_required = False
-        elif score >= 5.5:
+        elif score >= 5.0:
             approval_decision = "approve"
             interest_rate = 10.5
             collateral_required = False
-        elif score >= 4.5:
-            approval_decision = "approve"  # Lower threshold for approve
+        elif score >= 4.0:
+            approval_decision = "approve"  # Much lower threshold for approve
             interest_rate = 11.5
             collateral_required = True
-        elif score >= 3.5:
-            approval_decision = "conditional"
+        elif score >= 3.0:
+            approval_decision = "conditional"  # Lower threshold for conditional
             interest_rate = 13.0
+            collateral_required = True
+        elif score >= 2.5:
+            approval_decision = "conditional"  # Even lower threshold for conditional
+            interest_rate = 14.0
             collateral_required = True
         else:
             approval_decision = "reject"

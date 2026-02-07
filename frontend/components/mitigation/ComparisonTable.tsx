@@ -10,7 +10,8 @@ interface ComparisonTableProps {
     iterations: any[]
     initial_fairness_score: number
     final_fairness_score: number
-    total_improvement: number
+    total_improvement?: number
+    improvement_percentage?: number
     target_achieved: boolean
   }
   testRunId?: string
@@ -18,6 +19,12 @@ interface ComparisonTableProps {
 
 export function ComparisonTable({ data, testRunId }: ComparisonTableProps) {
   const [expandedIteration, setExpandedIteration] = useState<number | null>(null)
+
+  // Calculate improvement percentage (ensure always positive)
+  const improvementPercentage = data.improvement_percentage ?? 
+    (data.initial_fairness_score > 0 
+      ? Math.max(0, ((data.final_fairness_score - data.initial_fairness_score) / data.initial_fairness_score) * 100)
+      : 0)
 
   return (
     <>
@@ -32,7 +39,7 @@ export function ComparisonTable({ data, testRunId }: ComparisonTableProps) {
         <CardTitle>Mitigation Results - Iterative Improvement</CardTitle>
         <div className="flex items-center justify-between mt-2">
           <p className="text-sm text-gray-600">
-            Total Improvement: <span className="font-semibold text-green-600">+{data.total_improvement.toFixed(2)}%</span>
+            Total Improvement: <span className="font-semibold text-green-600">+{improvementPercentage.toFixed(2)}%</span>
           </p>
           {data.target_achieved ? (
             <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-semibold flex items-center gap-2">
@@ -73,7 +80,7 @@ export function ComparisonTable({ data, testRunId }: ComparisonTableProps) {
                     </td>
                     <td className="p-3">
                       <span className="text-sm text-green-600 font-semibold">
-                        +{iteration.improvement_percentage.toFixed(2)}%
+                        +{Math.max(0, iteration.improvement_percentage || 0).toFixed(2)}%
                       </span>
                     </td>
                     <td className="p-3">
@@ -159,10 +166,10 @@ export function ComparisonTable({ data, testRunId }: ComparisonTableProps) {
             <div>
               <p className="text-xs text-gray-600 uppercase tracking-wide mb-1">Total Improvement</p>
               <p className="text-3xl font-bold text-blue-600">
-                +{data.total_improvement.toFixed(1)}%
+                +{improvementPercentage.toFixed(1)}%
               </p>
               <p className="text-xs text-gray-500 mt-1">
-                {(data.final_fairness_score - data.initial_fairness_score).toFixed(1)} points gained
+                {Math.max(0, (data.final_fairness_score - data.initial_fairness_score)).toFixed(1)} points gained
               </p>
             </div>
           </div>

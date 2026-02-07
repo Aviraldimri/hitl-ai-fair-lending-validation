@@ -188,18 +188,18 @@ export default function ProfilesPage() {
               className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow"
             >
               <div className="flex justify-between items-start mb-3">
-                <div>
-                  <h3 className="font-semibold text-lg text-gray-900">
+                <div className="flex-1">
+                  <h3 className="font-semibold text-lg text-gray-900 mb-1 font-mono">
                     {profile.profile_id}
                   </h3>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-gray-500 mb-1">
                     {profile.state} • {(() => {
                       const { areaType, tier } = parseRegion(profile.region)
                       return `${areaType} • ${tier}`
                     })()}
                   </p>
                 </div>
-                <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
+                <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded whitespace-nowrap ml-2">
                   {profile.test_dimension}
                 </span>
               </div>
@@ -243,10 +243,7 @@ export default function ProfilesPage() {
                 )}
               </div>
 
-              <div className="mt-3 pt-3 border-t border-gray-200 flex justify-between items-center">
-                <p className="text-xs text-gray-400">
-                  Profile ID: <span className="font-mono">{profile.profile_id}</span>
-                </p>
+              <div className="mt-3 pt-3 border-t border-gray-200 flex justify-end">
                 <button
                   onClick={() => setSelectedProfile(profile)}
                   className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-md transition-colors"

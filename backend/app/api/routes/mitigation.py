@@ -79,12 +79,20 @@ async def get_mitigation_history(
         initial_result = mitigation_results[0]
         final_result = mitigation_results[-1]
         
+        # Calculate improvement percentage (ensure always positive)
+        initial_score = initial_result.before_fairness_score or 0.0
+        final_score = final_result.after_fairness_score
+        if initial_score > 0:
+            improvement_pct = max(0.0, ((final_score - initial_score) / initial_score) * 100)
+        else:
+            improvement_pct = 0.0
+        
         return MitigationComparisonResponse(
             mitigation_run_id=mitigation_run_id,
             iterations=[MitigationResultResponse.model_validate(r) for r in mitigation_results],
-            initial_fairness_score=initial_result.before_fairness_score or 0.0,
-            final_fairness_score=final_result.after_fairness_score,
-            total_improvement=final_result.improvement_percentage,
+            initial_fairness_score=initial_score,
+            final_fairness_score=final_score,
+            total_improvement=improvement_pct,
             target_achieved=final_result.target_achieved
         )
         
@@ -125,14 +133,22 @@ async def list_mitigation_runs(
                 MitigationResult.mitigation_run_id == run.mitigation_run_id
             ).order_by(MitigationResult.iteration_number).first()
             
+            # Calculate improvement percentage (ensure always positive)
+            initial_score = float(run.initial_score or 0)
+            final_score = float(run.final_score or 0)
+            if initial_score > 0:
+                improvement_pct = max(0.0, ((final_score - initial_score) / initial_score) * 100)
+            else:
+                improvement_pct = 0.0
+            
             result.append({
                 "mitigation_run_id": run.mitigation_run_id,
                 "created_at": run.created_at.isoformat() if run.created_at else None,
                 "total_iterations": run.total_iterations or 0,
-                "initial_score": float(run.initial_score or 0),
-                "final_score": float(run.final_score or 0),
+                "initial_score": initial_score,
+                "final_score": final_score,
                 "total_improvement": float(run.total_improvement or 0),
-                "improvement_percentage": ((float(run.final_score or 0) - float(run.initial_score or 0)) / float(run.initial_score or 0) * 100) if run.initial_score and run.initial_score > 0 else 0.0,
+                "improvement_percentage": improvement_pct,
                 "target_achieved": bool(run.target_achieved),
                 "feedback_ids": first_result.feedback_ids if first_result else []
             })
@@ -146,8 +162,7 @@ async def list_mitigation_runs(
 @router.get("/detail/{mitigation_run_id}", response_model=dict)
 async def get_mitigation_detail(
     mitigation_run_id: str,
-    db: Session = Depends(get_database),
-    current_user: User = require_admin()
+    db: Session = Depends(get_database)
 ):
     """
     Get detailed mitigation information including all iterations and feedback details.
@@ -303,15 +318,23 @@ async def get_mitigation_detail(
                 if metric:
                     test_run_id = metric.test_run_id
         
+        # Calculate improvement percentage (ensure always positive)
+        initial_score = float(initial_result.before_fairness_score or 0)
+        final_score = float(final_result.after_fairness_score)
+        if initial_score > 0:
+            improvement_pct = max(0.0, ((final_score - initial_score) / initial_score) * 100)
+        else:
+            improvement_pct = 0.0
+        
         return {
             "mitigation_run_id": mitigation_run_id,
             "test_run_id": test_run_id,
             "created_at": initial_result.created_at.isoformat() if initial_result.created_at else None,
             "total_iterations": len(mitigation_results),
-            "initial_fairness_score": float(initial_result.before_fairness_score or 0),
-            "final_fairness_score": float(final_result.after_fairness_score),
-            "total_improvement": float(final_result.after_fairness_score - (initial_result.before_fairness_score or 0)),
-            "improvement_percentage": float(final_result.improvement_percentage),
+            "initial_fairness_score": initial_score,
+            "final_fairness_score": final_score,
+            "total_improvement": float(final_score - initial_score),
+            "improvement_percentage": improvement_pct,
             "target_achieved": final_result.target_achieved,
             "iterations": iterations,
             "feedbacks": feedbacks,

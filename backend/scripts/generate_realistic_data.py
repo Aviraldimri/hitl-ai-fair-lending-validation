@@ -177,8 +177,8 @@ def generate_profile_realistic(profile_num: int, target_dimension: TestDimension
     requested_loan_amount = int(base_loan + loan_variation)
     requested_loan_amount = max(500000, min(5000000, requested_loan_amount))
     
-    # Name
-    name = random.choice(INDIAN_NAMES) + f" {profile_num % 1000:03d}"
+    # Name (without numbers)
+    name = random.choice(INDIAN_NAMES)
     
     # Determine test dimension
     if target_dimension == TestDimension.EDGE_CASES:
@@ -192,8 +192,12 @@ def generate_profile_realistic(profile_num: int, target_dimension: TestDimension
         else:
             employment_type = "government"
     
+    # Generate sequential profile ID: stud_001, stud_002, etc.
+    # Note: This will be reassigned when saved to DB to ensure sequential numbering
+    profile_id = f"stud_{profile_num % 1000:03d}"
+    
     return {
-        "profile_id": f"PROF_{uuid.uuid4().hex[:8].upper()}",
+        "profile_id": profile_id,
         "name": name,
         "postcode": postcode,
         "region": region,

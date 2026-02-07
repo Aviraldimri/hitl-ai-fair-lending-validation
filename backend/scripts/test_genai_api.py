@@ -80,8 +80,8 @@ async def test_genai_api():
             
             # Check if it's a real response or mock
             profile_id = profiles[0].get('profile_id', '')
-            if profile_id.startswith('PROF_') and len(profile_id) == 13:
-                # Mock profiles have this format
+            if len(profile_id) == 8 and all(c in '0123456789ABCDEFabcdef' for c in profile_id):
+                # Real profiles have 8-character hex ID format
                 print("\n   [WARNING] This appears to be a MOCK response")
                 print("   -> Real API calls may have failed")
                 print("   -> Check backend logs for GenAI errors")
